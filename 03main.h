@@ -13,6 +13,7 @@ enum class VertexBufferIndex{
 	VBI_AXIS,
 	VBI_MODEL,
 	VBI_SELECT_OBJECT,/*selectObjectが指すVBI_MODELの頂点をコピーし色をselectObject.colorにしたものを収納、常に3つ*/
+	VBI_TEXTURE,
 
 	VBI_MAX,
 };
@@ -20,6 +21,7 @@ enum class IndexBufferIndex{
 	IBI_AXIS,
 	IBI_MODEL,
 	IBI_SELECT_OBJECT,/*selectObject.indexArray[]が指すのはVBI_MODELの頂点のindexであり、IBI_SELECT_OBJECTに入るのは常に0, 1 ,2*/
+	IBI_TEXTURE,
 
 	IBI_MAX,
 };
@@ -27,6 +29,7 @@ class MainProc{
 	D3DProc d3d;
 	VertexBufferProc vertexBuffer[u(VertexBufferIndex::VBI_MAX)];
 	IndexBufferProc indexBuffer[u(IndexBufferIndex::IBI_MAX)];
+	Texture texture = {};
 	StateChangeable state;
 	DisplayProc preView;
 

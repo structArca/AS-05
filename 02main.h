@@ -78,6 +78,7 @@ struct D3DBaseInfo{
 	ID3D12GraphicsCommandList *pmGraphicsCommandList = NULL;
 	ID3D12DescriptorHeap *pmDescriptorHeapRenderTargetView = NULL;
 	ID3D12DescriptorHeap *pmDescriptorHeapDepthStencilView = NULL;
+	ID3D12DescriptorHeap *pmDescriptorHeapTexture = NULL;
 	ID3D12Resource *pmDepthBuffer = NULL;
 	ID3D12Fence *pmFence = NULL;
 	HANDLE hFenceEvent = NULL;
@@ -110,9 +111,17 @@ public:
 struct Vertex{
 	DirectX::XMFLOAT3 position = {0.0f, 0.0f, 0.0f};
 	DirectX::XMFLOAT4 color = {0.0f, 0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT2 textureCoodinate = {0.0f, 0.0f};
 
 	Vertex &SetPosition(DirectX::XMFLOAT3 newPosotion);
 	Vertex &SetColor(DirectX::XMFLOAT4 newColor);
+	Vertex &SetTextureCoodinate(DirectX::XMFLOAT2 newTextureCoodinate);
+};
+
+struct Texture{
+	ID3D12Resource *pResource = NULL;
+	D3D12_CPU_DESCRIPTOR_HANDLE handleCPU = {};
+	D3D12_GPU_DESCRIPTOR_HANDLE handleGPU = {};
 };
 #pragma pack(pop)
 
@@ -198,6 +207,10 @@ struct alignas(256) Transform{
 	DirectX::XMMATRIX view;
 	DirectX::XMMATRIX projection;
 };
+struct /*alignas(256)*/ ConstantBufferFlag{
+	int fUseTexture = {};
+};
+
 template<typename T>
 struct ConstantBufferView
 {
@@ -210,6 +223,7 @@ struct D3DShaderInfo{
 	ID3D12DescriptorHeap *pmDescriptorHeapConstBufferView = NULL;
 	//ID3D12Resource *pmVertexBuffer = NULL;
 	ID3D12Resource *pmConstantBuffer[u(ViewType::VT_MAX)] = {};
+	ID3D12Resource *pmConstantBufferFlag = NULL;
 	//ID3D12Resource *pmIndexBufferView = NULL;
 	ID3D12RootSignature *pmRootSignature = NULL;
 	ID3D12PipelineState *pmPipelineState[u(TopologyTypeIndex::TTI_MAX)] = {};
@@ -219,6 +233,7 @@ struct D3DShaderInfo{
 	//D3D12_INDEX_BUFFER_VIEW indexBufferView;
 	//D3D12_RECT scissor[u(ViewType::VT_MAX)] = {};/*クリッピング領域*/
 	ConstantBufferView<Transform> constantBufferView[u(ViewType::VT_MAX)] = {};
+	//ConstantBufferView<ConstantBufferFlag> constantBufferFlagView = {};
 	float flRotateAngle = 0;
 };
 class D3DShader: private D3DShaderInfo{
@@ -231,6 +246,7 @@ public:
 	bool RenderStart(D3DBaseInfo &baseInfo);
 	bool RenderEnd(void);
 	D3DShaderInfo &GetInfo(void);
+	//bool SetConstantBufferFlag(ConstantBufferFlag cbFlag);
 };
 
 /*d3dproc*/

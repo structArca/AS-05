@@ -12,10 +12,14 @@
 
 #define APPNAME TEXT("AS-05")
 
+#include "ResourceUploadBatch.h"
+#include "DDSTextureLoader.h"
+#include "VertexTypes.h"
 
 #pragma comment(lib, "d2d1")
 #pragma comment(lib, "d3d12")
 #pragma comment(lib, "dxgi")
+#pragma comment(lib, "dxguid.lib")
 #pragma comment(lib, "d3dcompiler")
 
 #include <d3dcompiler.h>

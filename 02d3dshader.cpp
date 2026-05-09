@@ -12,6 +12,12 @@ Vertex &Vertex::SetColor(DirectX::XMFLOAT4 newColor)
 	color = newColor;
 	return *this;
 }
+Vertex &Vertex::SetTextureCoodinate(DirectX::XMFLOAT2 newTextureCoodinate)
+{
+	textureCoodinate = newTextureCoodinate;
+	return *this;
+}
+
 
 bool D3DShader::Release(void)
 {
@@ -50,7 +56,7 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 	/*定数バッファ用ディスクリプタヒープの生成*/{
 		D3D12_DESCRIPTOR_HEAP_DESC desc = {};
 		desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-		desc.NumDescriptors = u(ViewType::VT_MAX);
+		desc.NumDescriptors = u(ViewType::VT_MAX) + 1/*texture*/;
 		desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 		desc.NodeMask = 0;
 
@@ -67,6 +73,7 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 		DirectX::XMVECTOR defViewFocusPos = DirectX::XMVectorSet(0.0f, 0.0f, 0.0f, 0.0f);
 		DirectX::XMVECTOR defViewUpDirection = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
+		/*変換行列*/
 		for(UINT i = 0; i < u(ViewType::VT_MAX); i++){
 			/*リソース生成*/
 			NR(d3dTool.CreateCommittedResourceDef(pmDevice, sizeof(Transform), 1, pmConstantBuffer[i]));
@@ -94,6 +101,31 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 			stHandleCPUHeap.ptr += incrementSize;
 			stHandleGPUHeap.ptr += incrementSize;
 		}
+
+		///*MaterialCB*/
+		///*リソース生成*/
+		//NR(d3dTool.CreateCommittedResourceDef(pmDevice, sizeof(ConstantBufferFlag), 1, pmConstantBufferFlag));
+
+		///*マッピング*/
+		//HRFR(pmConstantBufferFlag->Map(0, NULL, __rp(void**, &constantBufferFlagView.pBuffer)));
+
+		///*定数バッファビューの設定*/
+		//constantBufferFlagView.HandleCPU = stHandleCPUHeap;
+		//constantBufferFlagView.HandleGPU = stHandleGPUHeap;
+		//constantBufferFlagView.Desc.BufferLocation = pmConstantBufferFlag->GetGPUVirtualAddress();
+		//constantBufferFlagView.Desc.SizeInBytes = sizeof(ConstantBufferFlag);
+
+		///*定数バッファビューを生成*/
+		//pmDevice->CreateConstantBufferView(&constantBufferFlagView.Desc, stHandleCPUHeap);
+
+
+		///*初期化*/
+		//for(UINT i = 0; i < sizeof(constantBufferFlagView.pBuffer->fUseTexture) / sizeof(constantBufferFlagView.pBuffer->fUseTexture[0]); i++){
+		//	constantBufferFlagView.pBuffer->fUseTexture[i] = 0;
+		//}
+
+		//stHandleCPUHeap.ptr += incrementSize;
+		//stHandleGPUHeap.ptr += incrementSize;
 	}
 
 	/*ルートシグニチャの生成*/{
@@ -104,18 +136,53 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 			D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
 
 		/*ルートパラメータの設定*/
-		D3D12_ROOT_PARAMETER param = {};
-		param.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-		param.Descriptor.ShaderRegister = 0;
-		param.Descriptor.RegisterSpace = 0;
-		param.ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+		D3D12_ROOT_PARAMETER param[3] = {};
+		param[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+		param[0].Descriptor.ShaderRegister = 0;
+		param[0].Descriptor.RegisterSpace = 0;
+		param[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+
+		/*追加*/
+		D3D12_DESCRIPTOR_RANGE range = {};
+		range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+		range.NumDescriptors = 1;
+		range.BaseShaderRegister = 0;
+		range.RegisterSpace = 0;
+		range.OffsetInDescriptorsFromTableStart = 0;
+
+		param[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+		param[1].DescriptorTable.NumDescriptorRanges = 1;
+		param[1].DescriptorTable.pDescriptorRanges = &range;
+		param[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+		param[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+		param[2].Descriptor.ShaderRegister = 1;
+		param[2].Descriptor.RegisterSpace = 0;
+		param[2].Constants.Num32BitValues = 1;/*fUseTextureフラグ*/
+		param[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+		/*サンプラーを追加*/
+		D3D12_STATIC_SAMPLER_DESC sampler = {};
+		sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+		sampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+		sampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+		sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+		sampler.MipLODBias = D3D12_DEFAULT_MIP_LOD_BIAS;
+		sampler.MaxAnisotropy = 1;
+		sampler.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+		sampler.BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
+		sampler.MinLOD = -D3D12_FLOAT32_MAX;
+		sampler.MaxLOD = +D3D12_FLOAT32_MAX;
+		sampler.ShaderRegister = 0;
+		sampler.RegisterSpace = 0;
+		sampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
 		/*ルートシグニチャ*/
 		D3D12_ROOT_SIGNATURE_DESC desc = {};
-		desc.NumParameters = 1;
-		desc.NumStaticSamplers = 0;
-		desc.pParameters = &param;
-		desc.pStaticSamplers = NULL;
+		desc.NumParameters = 3;
+		desc.NumStaticSamplers = 1;
+		desc.pParameters = param;
+		desc.pStaticSamplers = &sampler;
 		desc.Flags = flag;
 
 		ID3DBlob *pBlob = NULL;
@@ -134,7 +201,7 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 
 	/*パイプラインステートの生成*/{
 		/*入力レイアウトの設定*/
-		D3D12_INPUT_ELEMENT_DESC elements[2];
+		D3D12_INPUT_ELEMENT_DESC elements[3];
 		elements[0].SemanticName = "POSITION";
 		elements[0].SemanticIndex = 0;
 		elements[0].Format = DXGI_FORMAT_R32G32B32_FLOAT;
@@ -146,6 +213,10 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 		elements[1] = elements[0];
 		elements[1].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
 		elements[1].SemanticName = "COLOR";
+
+		elements[2] = elements[0];
+		elements[2].Format = DXGI_FORMAT_R32G32_FLOAT;
+		elements[2].SemanticName = "TEXCOORD";
 
 		/*ラスタライザーステートの設定*/
 		D3D12_RASTERIZER_DESC descRS = {};
@@ -205,6 +276,8 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 			desc.RasterizerState = descRS;
 			desc.BlendState = descBS;
 			desc.DepthStencilState = descDepthStencil;
+			//desc.DepthStencilState.DepthEnable = false;
+			//desc.DepthStencilState.StencilEnable = false;
 			desc.SampleMask = UINT_MAX;
 			switch(__sc(TopologyTypeIndex, i)){
 			case TopologyTypeIndex::TTI_LINE:
@@ -220,9 +293,29 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 			}
 			desc.NumRenderTargets = 1;
 			desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+			//desc.DSVFormat = DXGI_FORMAT_UNKOWN;
 			desc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
 			desc.SampleDesc.Count = 1;
 			desc.SampleDesc.Quality = 0;
+
+			/*{
+				D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
+				desc.InputLayout                     = { elements, _countof(elements) };
+				desc.pRootSignature                  = m_pRootSignature.Get();
+				desc.VS                              = { pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize() };
+				desc.PS                              = { pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize() };
+				desc.RasterizerState                 = descRS;
+				desc.BlendState                      = descBS;
+				desc.DepthStencilState.DepthEnable   = FALSE;
+				desc.DepthStencilState.StencilEnable = FALSE;
+				desc.SampleMask                      = UINT_MAX;
+				desc.PrimitiveTopologyType           = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+				desc.NumRenderTargets                = 1;
+				desc.RTVFormats[0]                   = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+				desc.DSVFormat                       = DXGI_FORMAT_UNKNOWN;
+				desc.SampleDesc.Count                = 1;
+				desc.SampleDesc.Quality              = 0;
+			}*/
 
 			/*パイプラインステートを生成*/
 			HRFR(pmDevice->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pmPipelineState[i])));
@@ -253,3 +346,12 @@ D3DShaderInfo &D3DShader::GetInfo(void)
 {
 	return *this;
 }
+//bool D3DShader::SetConstantBufferFlag(ConstantBufferFlag cbFlag)
+//{
+//	NR(pmConstantBufferFlag);
+//	NR(constantBufferFlagView.pBuffer);
+//	*__rp(ConstantBufferFlag*,constantBufferFlagView.pBuffer) = cbFlag;
+//
+//	return true;
+//}
+

@@ -48,7 +48,6 @@ bool D3DBase::Release(void)
 	ReleaseP(pmQueue);
 	ReleaseP(pmDevice);
 
-
 	StopError("d3dRelease(): end");
 	return true;
 }
@@ -198,6 +197,16 @@ bool D3DBase::Load(const WindowInfo &windowInfo)
 		pmDevice->CreateDepthStencilView(pmDepthBuffer, &viewDesc, hCPUDescriptor);
 
 		hCPUDescriptorDepthStencilView = hCPUDescriptor;
+	}
+
+	/*テクスチャ用ディスクリプタヒープの作成*/{
+		D3D12_DESCRIPTOR_HEAP_DESC desc = {};
+		desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+		desc.NumDescriptors = 2 * d3dConstant.nFrameMax;
+		desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+		desc.NodeMask = 0;
+
+		HRFR(pmDevice->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&pmDescriptorHeapTexture)));
 	}
 
 	/*フェンスの生成*/{

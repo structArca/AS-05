@@ -1,7 +1,7 @@
-float4 main( float4 pos : POSITION ) : SV_POSITION
-{
-	return pos;
-}
+// float4 main( float4 pos : POSITION ) : SV_POSITION
+// {
+// 	return pos;
+// }
 
 #include "02main.hlsli"
 
@@ -16,6 +16,7 @@ VSOutput main(VSInput input)
 	
 	output.position = pojectionPos;
 	output.color = input.color;
+	output.texCoord = input.texCoord;
 	
 	return output;
 }

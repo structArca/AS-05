@@ -63,7 +63,7 @@ bool ResourceBufferProc::ReLoad(D3DBaseInfo &d3dBaseInfo, UINT nNewArrayLen)
 		NR(pmResource);
 		TCHAR tstr[120];
 		wsprintf(tstr, TEXT("%dバイト確保"), nNewArrayLen * nElementByteSize);
-		StopErrorTstr(tstr);
+		OutputDebugString(tstr);
 
 		/*マッピング*/
 		HRFR(pmResource->Map(0, NULL, __rp(void **, &map)));

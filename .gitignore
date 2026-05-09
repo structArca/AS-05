@@ -1,0 +1,6 @@
+.vs/*
+AS-05/*
+x64/*
+packages/*
+*.user
+FLC.bat
