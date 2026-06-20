@@ -2,6 +2,8 @@ struct VSInput{
     float3 position : POSITION;
     float4 color : COLOR;
 	float2 texCoord : TEXCOORD;
+	float3 normal : NORMAL;
+	float3 atngent : TANGENT;
 };
 
 struct VSOutput{

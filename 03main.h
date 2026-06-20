@@ -14,6 +14,7 @@ enum class VertexBufferIndex{
 	VBI_MODEL,
 	VBI_SELECT_OBJECT,/*selectObjectが指すVBI_MODELの頂点をコピーし色をselectObject.colorにしたものを収納、常に3つ*/
 	VBI_TEXTURE,
+	VBI_MESH,
 
 	VBI_MAX,
 };
@@ -22,6 +23,7 @@ enum class IndexBufferIndex{
 	IBI_MODEL,
 	IBI_SELECT_OBJECT,/*selectObject.indexArray[]が指すのはVBI_MODELの頂点のindexであり、IBI_SELECT_OBJECTに入るのは常に0, 1 ,2*/
 	IBI_TEXTURE,
+	IBI_MESH,
 
 	IBI_MAX,
 };
@@ -35,6 +37,9 @@ class MainProc{
 
 	ViewTypeProcArrayProc viewType;
 	ClientEreaProc clientErea;
+
+	Mesh *pMeshes = NULL;
+	Material *pMateriales = NULL;
 
 	Vertex vFree = {};
 

@@ -171,6 +171,7 @@ bool MainProc::Load(WindowProc &window)
 	NR(viewType[u(ViewType::VT_CAMERA_FIXED)].ResourceIndexAdd(u(VertexBufferIndex::VBI_MODEL), u(IndexBufferIndex::IBI_MODEL), u(TopologyTypeIndex::TTI_TRIANGLE_STRIP)));
 	NR(viewType[u(ViewType::VT_CAMERA_FIXED)].ResourceIndexAdd(u(VertexBufferIndex::VBI_SELECT_OBJECT), u(IndexBufferIndex::IBI_SELECT_OBJECT), u(TopologyTypeIndex::TTI_TRIANGLE_STRIP)));
 	NR(viewType[u(ViewType::VT_CAMERA_FIXED)].ResourceIndexAdd(u(VertexBufferIndex::VBI_TEXTURE), u(IndexBufferIndex::IBI_TEXTURE), u(TopologyTypeIndex::TTI_TRIANGLE_STRIP)));
+	NR(viewType[u(ViewType::VT_CAMERA_FIXED)].ResourceIndexAdd(u(VertexBufferIndex::VBI_MESH), u(IndexBufferIndex::IBI_MESH), u(TopologyTypeIndex::TTI_TRIANGLE_STRIP)));
 	 
 
 	/*表示するViewTypeをEnable()*/
@@ -242,7 +243,7 @@ bool MainProc::Load(WindowProc &window)
 	batch.Begin();
 
 	/*リソースを作成*/
-	HRFR(DirectX::CreateDDSTextureFromFile(d3d.base.GetInfo().pmDevice, batch, TEXT("../../testAlpha.dds"), &texture.pResource, false));
+	HRFR(DirectX::CreateDDSTextureFromFile(d3d.base.GetInfo().pmDevice, batch, TEXT("../../teapot/default.dds"), &texture.pResource, false));
 
 	/*コマンドを実行*/
 	auto future = batch.End(d3d.base.GetInfo().pmQueue);
@@ -277,6 +278,23 @@ bool MainProc::Load(WindowProc &window)
 
 	/*シェーダリソースビューを生成*/
 	d3d.base.GetInfo().pmDevice->CreateShaderResourceView(texture.pResource, &shaderResourceViewDesc, handleCPU);
+
+	/*メッシュをロード*/
+	NR(LoadMesh("../../teapot/teapot.obj", pMeshes, pMateriales));
+	/*ここでは省略しているが本当は複数回Initialize()が呼ばれることが良くない*/
+	NR(vertexBuffer[u(VertexBufferIndex::VBI_MESH)].Initialize(pMeshes[0].uVertexesLen));
+	NR(indexBuffer[u(IndexBufferIndex::IBI_MESH)].Initialize(pMeshes[0].uIndexesLen));
+	/*実際に使われるメッシュの数(i)のはここでは1つのみ*/
+	for(UINT i = 0, j; i < 1; i++){
+		/*頂点を追加(ここでは1こ1こやっているが一気に出来る(pMesh->vertexをuVertexes個分一気にmemcpy)ようにしたい)*/
+		for(j = 0; j < pMeshes[i].uVertexesLen; j++){
+			NR(vertexBuffer[u(VertexBufferIndex::VBI_MESH)].Add(d3d.base.GetInfo(), pMeshes[i].vertexes[j]));
+		}
+		/*頂点のindexを追加(同じくこれでは時間がかかりすぎる)*/
+		for(j = 0; j < pMeshes[i].uIndexesLen; j++){
+			NR(indexBuffer[u(IndexBufferIndex::IBI_MESH)].Add(d3d.base.GetInfo(), pMeshes[i].indexes[j]));
+		}
+	}
 
 	return true;
 }
@@ -411,13 +429,6 @@ bool MainProc::Render(const WindowInfo &windowInfo)
 		/*初期処理*/
 		NR(d3d.RenderStart());
 
-		/*回転*/
-		/*d3dShaderInfo.flRotateAngle += 0.05f;
-		d3dShaderInfo.constantBufferView[d3d.base.GetInfo().nFrameIndex * d3dConstant.nObjectCount + 3].pBuffer->world =
-			DirectX::XMMatrixRotationZ(d3dShaderInfo.flRotateAngle + DirectX::XMConvertToRadians(45.0f));
-		d3dShaderInfo.constantBufferView[d3d.base.GetInfo().nFrameIndex * d3dConstant.nObjectCount + 4].pBuffer->world =
-			DirectX::XMMatrixRotationY(d3dShaderInfo.flRotateAngle) * DirectX::XMMatrixScaling(2.0f, 0.5f, 1.0f);*/
-
 		/*入力を処理*/
 		NR(InputReflect());
 
@@ -430,32 +441,16 @@ bool MainProc::Render(const WindowInfo &windowInfo)
 			ConstantBufferFlag cbFlag;
 			for(j = 0; j < viewType[i].nResourceLen; j++){
 				cbFlag.fUseTexture = (j == u(VertexBufferIndex::VBI_TEXTURE));
-				//NR(d3d.shader.SetConstantBufferFlag(cbFlag));
 
 				NR(pResourceInfo = &viewType[i].resource[j]);
 				NR(pVertexBuffer = &vertexBuffer[pResourceInfo->vertexBufferIndex]);
 				NR(pIndexBuffer = &indexBuffer[pResourceInfo->indexBufferIndex]);
 
 				d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootSignature(d3dShaderInfo.pmRootSignature);
-				if(cbFlag.fUseTexture || 1){
-					//OutputDebugStringA("Texture!\n");
-					/*char buf[256];
-					sprintf_s(buf, "pmDescriptorHeapTexture: %p\n", d3dBaseInfo.pmDescriptorHeapTexture);
-					OutputDebugStringA(buf);
-					sprintf_s(buf, "texture.handleGPU: %llx\n", texture.handleGPU.ptr);
-					OutputDebugStringA(buf);*/
-					d3dBaseInfo.pmGraphicsCommandList->SetDescriptorHeaps(1, &d3dBaseInfo.pmDescriptorHeapTexture);
-					d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0, d3dShaderInfo.constantBufferView[0].Desc.BufferLocation);
-					//d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(2, d3dShaderInfo.constantBufferFlagView.Desc.BufferLocation + sizeof(ConstantBufferFlag) * j);
-					d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRoot32BitConstant(2, cbFlag.fUseTexture, 0);
-					d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootDescriptorTable(1, texture.handleGPU);
-				}else{
-					d3dBaseInfo.pmGraphicsCommandList->SetDescriptorHeaps(1, &d3dBaseInfo.pmDescriptorHeapTexture/*pmDescriptorHeapTexture?*/);
-					d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0, d3dShaderInfo.constantBufferView[0].Desc.BufferLocation);
-					d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRoot32BitConstant(2, cbFlag.fUseTexture, 0);
-					//d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(2, d3dShaderInfo.constantBufferFlagView.Desc.BufferLocation + sizeof(ConstantBufferFlag) * j);
-					d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootDescriptorTable(1, texture.handleGPU);
-				}
+				d3dBaseInfo.pmGraphicsCommandList->SetDescriptorHeaps(1, &d3dBaseInfo.pmDescriptorHeapTexture/*pmDescriptorHeapTexture?*/);
+				d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0, d3dShaderInfo.constantBufferView[0].Desc.BufferLocation);
+				d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRoot32BitConstant(2, cbFlag.fUseTexture, 0);
+				d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootDescriptorTable(1, texture.handleGPU);
 				d3dBaseInfo.pmGraphicsCommandList->SetPipelineState(d3dShaderInfo.pmPipelineState[pResourceInfo->topologyTypeIndex]);
 
 				d3dBaseInfo.pmGraphicsCommandList->IASetPrimitiveTopology(pResourceInfo->d3dPrimitiveTopologyType);
@@ -464,44 +459,10 @@ bool MainProc::Render(const WindowInfo &windowInfo)
 				d3dBaseInfo.pmGraphicsCommandList->RSSetViewports(1, &clientErea.GetInfo(i).buffer.viewport);
 				d3dBaseInfo.pmGraphicsCommandList->RSSetScissorRects(1, &clientErea.GetInfo(i).buffer.scissor);
 
-				//d3dBaseInfo.pmGraphicsCommandList->DrawInstanced(3, 1, 0, 0);
-				/*手前の*/
-				/*d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0,
-					d3dShaderInfo.constantBufferView[i].Desc.BufferLocation);*/
-				/*char buf[256];
-				sprintf_s(buf, "GetLen: %d\n", pIndexBuffer->GetLen());
-				OutputDebugStringA(buf);*/
 				d3dBaseInfo.pmGraphicsCommandList->DrawIndexedInstanced(pIndexBuffer->GetLen(), 1, 0, 0, 0);
-				///*手前の*/
-				//d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0,
-				//	d3dShaderInfo.constantBufferView[d3dBaseInfo.nFrameIndex * wd3dConstant.nObjectCount + 0].Desc.BufferLocation);
-				//d3dBaseInfo.pmGraphicsCommandList->DrawIndexedInstanced(12, 1, 2, 0, 0);
-				///*手前の*/
-				//d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0,
-				//	d3dShaderInfo.constantBufferView[d3dBaseInfo.nFrameIndex * d3dConstant.nObjectCount + 0].Desc.BufferLocation);
-				//d3dBaseInfo.pmGraphicsCommandList->DrawIndexedInstanced(12, 1, 4, 0, 0);
-				///*手前の*/
-				//d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0,
-				//	d3dShaderInfo.constantBufferView[d3dBaseInfo.nFrameIndex * d3dConstant.nObjectCount + 1].Desc.BufferLocation);
-				//d3dBaseInfo.pmGraphicsCommandList->DrawIndexedInstanced(12, 1, 6, 0, 0);
-				///*奥の*/
-				//d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0,
-				//	d3dShaderInfo.constantBufferView[d3dBaseInfo.nFrameIndex * d3dConstant.nObjectCount + 2].Desc.BufferLocation);
-				//d3dBaseInfo.pmGraphicsCommandList->DrawIndexedInstanced(12, 1, 6, 0, 0);
 			}
 		}
 	}
-
-	///*テクスチャ*/{
-	//	d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootSignature(d3dShaderInfo.pmRootSignature);
-	//	d3dBaseInfo.pmGraphicsCommandList->SetDescriptorHeaps(1, &d3dBaseInfo.pmDescriptorHeapTexture);
-	//	d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootConstantBufferView(0, d3dShaderInfo.constantBufferView[0].Desc.BufferLocation);
-	//	d3dBaseInfo.pmGraphicsCommandList->SetGraphicsRootDescriptorTable(1, texture.handleGPU);
-	//	d3dBaseInfo.pmGraphicsCommandList->SetPipelineState(d3dShaderInfo.pmPipelineState[u(TopologyTypeIndex::TTI_TRIANGLE_STRIP)]);
-
-	//	d3dBaseInfo.pmGraphicsCommandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	//	d3dBaseInfo.pmGraphicsCommandList->IASetVertexBuffers(0, 1, &d3dBaseInfo.)
-	//}
 
 	/*終了処理*/{
 		NR(d3d.RenderEnd());

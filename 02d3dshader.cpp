@@ -156,8 +156,8 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 		param[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
 		param[2].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-		param[2].Descriptor.ShaderRegister = 1;
-		param[2].Descriptor.RegisterSpace = 0;
+		param[2].Constants.ShaderRegister = 1;
+		param[2].Constants.RegisterSpace = 0;
 		param[2].Constants.Num32BitValues = 1;/*fUseTextureフラグ*/
 		param[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
@@ -201,7 +201,7 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 
 	/*パイプラインステートの生成*/{
 		/*入力レイアウトの設定*/
-		D3D12_INPUT_ELEMENT_DESC elements[3];
+		D3D12_INPUT_ELEMENT_DESC elements[5];
 		elements[0].SemanticName = "POSITION";
 		elements[0].SemanticIndex = 0;
 		elements[0].Format = DXGI_FORMAT_R32G32B32_FLOAT;
@@ -217,6 +217,14 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 		elements[2] = elements[0];
 		elements[2].Format = DXGI_FORMAT_R32G32_FLOAT;
 		elements[2].SemanticName = "TEXCOORD";
+
+		elements[3] = elements[0];
+		elements[3].Format = DXGI_FORMAT_R32G32B32_FLOAT;
+		elements[3].SemanticName = "NORMAL";
+
+		elements[4] = elements[0];
+		elements[4].Format = DXGI_FORMAT_R32G32B32_FLOAT;
+		elements[4].SemanticName = "TANGENT";
 
 		/*ラスタライザーステートの設定*/
 		D3D12_RASTERIZER_DESC descRS = {};
@@ -267,9 +275,10 @@ bool D3DShader::Load(D3DBaseInfo &baseInfo, const WindowInfo &windowInfo)
 		HRFR(D3DReadFileToBlob(TEXT("02main-pixel.cso"), &pPSBlob));
 
 		/*パイプラインステート読み込み*/
+		//MessageBoxA(0, "入力レイアウトを設定", 0, 0);
 		for(UINT i = 0; i < arrayLen(pmPipelineState); i++){
 			D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
-			desc.InputLayout = {elements, _countof(elements)};
+			desc.InputLayout = {elements, _countof(elements)};/*Vertex::inputLayout*/
 			desc.pRootSignature = pmRootSignature;
 			desc.VS = {pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize()};
 			desc.PS = {pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize()};

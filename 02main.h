@@ -112,10 +112,50 @@ struct Vertex{
 	DirectX::XMFLOAT3 position = {0.0f, 0.0f, 0.0f};
 	DirectX::XMFLOAT4 color = {0.0f, 0.0f, 0.0f, 0.0f};
 	DirectX::XMFLOAT2 textureCoodinate = {0.0f, 0.0f};
+	DirectX::XMFLOAT3 normal = {0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 tangent = {0.0f, 0.0f, 0.0f};
+
+	//Vertex() = default;
+
+	Vertex(
+		DirectX::XMFLOAT3 const& __position = {},
+		DirectX::XMFLOAT4 const& __color = {},
+		DirectX::XMFLOAT2 const& ＿textureCoodinate = {},
+		DirectX::XMFLOAT3 const& __normal = {},
+		DirectX::XMFLOAT3 const& __tangent = {})
+		: position (__position)
+		, color (__color)
+		, textureCoodinate (＿textureCoodinate)
+		, normal (__normal)
+		, tangent (__tangent)
+	{/*do nothing*/};
 
 	Vertex &SetPosition(DirectX::XMFLOAT3 newPosotion);
 	Vertex &SetColor(DirectX::XMFLOAT4 newColor);
 	Vertex &SetTextureCoodinate(DirectX::XMFLOAT2 newTextureCoodinate);
+
+//private:
+	static const int inputElementCount = 5;
+	static const D3D12_INPUT_ELEMENT_DESC inputLayoutElements[inputElementCount];
+
+//public:
+	static const D3D12_INPUT_LAYOUT_DESC inputLayout;
+};
+
+struct Material{
+	DirectX::XMFLOAT3 diffuse;/*拡散反射成分*/
+	DirectX::XMFLOAT3 specular;/*鏡面反射成分*/
+	float alpha;/*透過成分*/
+	float shininess;/*鏡面反射強度*/
+	char diffuseMapFilePath[TSTR_MAX+2];/*テクスチャファイルパス*/
+};
+
+struct Mesh{
+	Vertex *vertexes = NULL;
+	UINT uVertexesLen = 0;
+	UINT *indexes = NULL;
+	UINT uIndexesLen = 0;
+	UINT materialID = 0;
 };
 
 struct Texture{
@@ -124,6 +164,8 @@ struct Texture{
 	D3D12_GPU_DESCRIPTOR_HANDLE handleGPU = {};
 };
 #pragma pack(pop)
+
+bool LoadMesh(const char *filePath, Mesh *&meshes, Material *&materiales);
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*d3dbuffer-memory.cpp*/

@@ -6,6 +6,8 @@
 #include <dxgi1_4.h>
 #include <crtdbg.h>
 #include <DirectXMath.h>
+#include <string>
+#include <vector>/*メッシュで追加*/
 
 /*開発モードフラグ*/
 #define DEVELOPPED_MODE
@@ -15,6 +17,15 @@
 #include "ResourceUploadBatch.h"
 #include "DDSTextureLoader.h"
 #include "VertexTypes.h"
+
+//#include "./packages/Assimp_native_4.1_v142.4.1.0/build/native/include/assimp/Importer.hpp"
+//#include "./packages/Assimp_native_4.1_v142.4.1.0/build/native/include/assimp/scene.h"
+//#include "./packages/Assimp_native_4.1_v142.4.1.0/build/native/include/assimp/postprocess.h"
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
+#include <codecvt>
+#include <cassert>
 
 #pragma comment(lib, "d2d1")
 #pragma comment(lib, "d3d12")
